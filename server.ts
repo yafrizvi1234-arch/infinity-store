@@ -3,7 +3,7 @@ import express from 'express';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { createServer as createViteServer } from 'vite';
-import { db } from './src/db/index.ts';
+import { db, isDatabaseConfigured } from './src/db/index.ts';
 import { blogPosts, brands, categories, products } from './src/db/schema.ts';
 import { storeRouter } from './src/server/routes/store.ts';
 import { accountRouter } from './src/server/routes/account.ts';
@@ -48,7 +48,13 @@ app.use('/api/admin', adminRouter);
 // Health check
 app.get('/api/health', (_req, res) => {
   const storage = getObjectStorageStatus();
-  res.json({ ok: true, storageDriver: storage.provider, persistentMedia: storage.persistent });
+  res.json({
+    ok: true,
+    dbConfigured: isDatabaseConfigured(),
+    adminAllowlistConfigured: Boolean(process.env['ADMIN_EMAIL']?.trim()),
+    storageDriver: storage.provider,
+    persistentMedia: storage.persistent,
+  });
 });
 
 // Dynamic SEO robots.txt & sitemap.xml
@@ -120,6 +126,20 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`INFINITY STORE server running on http://0.0.0.0:${PORT}`);
+    if (!isDatabaseConfigured()) {
+      console.warn(
+        '[CONFIG WARNING] PostgreSQL is not configured (set DATABASE_URL or SQL_HOST/SQL_USER/SQL_PASSWORD/SQL_DB_NAME). Database-backed API routes will return 500 until configured.',
+      );
+    }
+    if (!process.env['ADMIN_EMAIL']?.trim()) {
+      console.warn(
+        '[CONFIG WARNING] ADMIN_EMAIL allowlist is not set. Verified administrator auto-bootstrap is disabled.',
+      );
+    }
+    const storage = getObjectStorageStatus();
+    if (!storage.persistent) {
+      console.warn(`[CONFIG WARNING] ${storage.ephemeralWarning}`);
+    }
   });
 }
 

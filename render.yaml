@@ -5,7 +5,7 @@ services:
     region: oregon
     plan: free
     buildCommand: npm install --legacy-peer-deps && npm run build
-    startCommand: sh -c 'if [ -n "$SQL_HOST" ] && [ -n "$SQL_USER" ]; then SQL_ADMIN_USER="${SQL_ADMIN_USER:-$SQL_USER}" SQL_ADMIN_PASSWORD="${SQL_ADMIN_PASSWORD:-$SQL_PASSWORD}" npx drizzle-kit push --force --config=src/db/drizzle.config.ts; fi && npm start'
+    startCommand: sh -c 'if [ -n "$DATABASE_URL" ] || { [ -n "$SQL_HOST" ] && [ -n "$SQL_USER" ]; }; then SQL_ADMIN_USER="${SQL_ADMIN_USER:-$SQL_USER}" SQL_ADMIN_PASSWORD="${SQL_ADMIN_PASSWORD:-$SQL_PASSWORD}" npx drizzle-kit push --force --config=src/db/drizzle.config.ts || echo "[WARN] Schema push failed; starting server anyway"; fi && npm start'
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
@@ -20,6 +20,10 @@ services:
       - key: APP_URL
         sync: false
       - key: ADMIN_EMAIL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SQL_SSL
         sync: false
       - key: SQL_HOST
         sync: false
